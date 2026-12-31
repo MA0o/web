@@ -1,13 +1,14 @@
 // Las tres fases: índice de parámetros, hoja de variaciones y ficha final.
 let fase = 'configuracion', activo = null, escala = 'toda', tira = null;
 const FASES = ['configuracion', 'variacion', 'comparacion', 'definicion'], cen = {}, coma = (x, d) => String(+x.toFixed(d ?? 3)).replace('.', ',').replace('-', '−'), lee = t => { const v = parseFloat(String(t).replace(/\s/g, '').replace('−', '-').replace(',', '.')); return Number.isFinite(v) ? v : null; };
-const uni = k => enPc(k, p) ? '%' : DEF[k][5], nom = k => /^(cArr|cAba)$/.test(k) ? `Cierre ${k === 'cArr' ? 'arriba' : 'abajo'}` : /A(rr|ba)$/.test(k) ? `${DEF[k][1]}, ${/Arr$/.test(k) ? 'arriba' : 'abajo'}`.replace(' del cierre', '').replace(' de la cúpula', ' de cúpula') : k === 'fuente' ? 'Forma de la luz' : DEF[k][1] || { forma: 'Silueta', tipo: 'Patrón' }[k], etq = (k, v) => (ops(DEF[k]) ? DEF[k][2].find(o => o[0] === v)?.[1].replace(/ \(n .*\)/, '') : coma(v)) ?? '';
+const tx = (k, v) => esAuto(k, v) ? 'Auto' : coma(v), leeK = (k, s) => k in AUTO && /^\s*a/i.test(s) ? 0 : lee(s);
+const uni = k => enPc(k, p) ? '%' : DEF[k][5], nom = k => /^(cArr|cAba)$/.test(k) ? `Cierre ${k === 'cArr' ? 'arriba' : 'abajo'}` : /A(rr|ba)$/.test(k) ? `${DEF[k][1]}, ${/Arr$/.test(k) ? 'arriba' : 'abajo'}`.replace(' del cierre', '').replace(' de la cúpula', ' de cúpula') : k === 'fuente' ? 'Forma de la luz' : DEF[k][1] || { forma: 'Silueta', tipo: 'Patrón' }[k], etq = (k, v) => (ops(DEF[k]) ? DEF[k][2].find(o => o[0] === v)?.[1].replace(/ \(n .*\)/, '') : tx(k, v)) ?? '';
 const opc = k => DEF[k][2].filter(o => !o[2] || o[2](p)), igualIni = k => valDe(p, k) === INI[k] && (!DEF[k][8] || p[uk(k)] === INI[uk(k)]);
 // silueta como opción: «Cintura» y «Bombé» son la misma forma con el centro más estrecho o más ancho
 const valDe = (q, k) => k === 'forma' ? sil(q) : q[k];
 const conValor = (q, k, v) => { if (k !== 'forma') return valida({ ...q, [k]: v, ...(k === 'tres' && v === 'si' && q.filas < 2 ? { filas: 2 } : {}) }); const R = rb(q); if (v === 'cintura') return valida({ ...q, forma: 'barril', ...(sil(q) === 'cintura' ? {} : { u_radioMedio: 'mm', radioMedio: Math.round(R * .66) }) }); if (v === 'barril') return valida({ ...q, forma: v, ...(sil(q) === 'barril' || q.forma !== 'barril' && enMm('radioMedio', q) > R * 1.05 ? {} : { u_radioMedio: 'mm', radioMedio: Math.round(R * 1.25) }) }); if (v === 'cono' && q.forma !== 'cono' && Math.abs(enMm('radioSup', q) / R - 1) < .1) return valida({ ...q, forma: v, u_radioSup: 'mm', radioSup: Math.round(R * .6) }); return valida({ ...q, forma: v }); };
 const eligeV = (k, v) => k === 'forma' ? cambia(conValor(p, k, v), true) : elige(k, v);
-const ajusta = (k, v) => { const [a, b] = rango(k, p), s = DEF[k][4]; v = fijo(Math.min(b, Math.max(a, Math.round(v / s) * s)), 3); return k === 'lados' && v > 0 && v < 3 ? (v >= 2 ? 3 : 0) : v; };
+const ajusta = (k, v) => { const [a, b] = rango(k, p), s = DEF[k][4]; v = fijo(Math.min(b, Math.max(a, Math.round(v / s) * s)), 3); return k === 'lados' && v > 0 && v < 3 ? (v >= 2 ? 3 : 0) : k === 'celda' && v > 0 && v < .15 ? (v > .07 ? .15 : 0) : v; };
 
 let altura = 0; try { history.scrollRestoration = 'manual'; } catch { }
 function ponFase(f) {
@@ -21,7 +22,7 @@ function ponFase(f) {
 const bonito = x => { const e = 10 ** Math.floor(Math.log10(x)), m = x / e; return [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].reduce((a, b) => Math.abs(b - m) < Math.abs(a - m) ? b : a) * e; };
 // valores que se imprimen en cada línea: todo el recorrido útil, el entorno del valor o los pasos mínimos
 function marcas_(k) {
-  const s = DEF[k][4], [a, b] = rango(k, p), n = innerWidth <= 800 ? 8 : 11, c = cen[k] ?? p[k], T = new Set(), mete = v => { v = fijo(Math.round(v / s) * s, 3); if (v >= a && v <= b && !(k === 'lados' && v > 0 && v < 3)) T.add(v); };
+  const s = DEF[k][4], [a, b] = rango(k, p), n = innerWidth <= 800 ? 8 : 11, c = cen[k] ?? p[k], T = new Set(), mete = v => { v = fijo(Math.round(v / s) * s, 3); if (v >= a && v <= b && !(k === 'lados' && v > 0 && v < 3) && !(k === 'celda' && v > 0 && v < .15)) T.add(v); }; if (k in AUTO && escala === 'toda') T.add(0);
   if (escala !== 'toda') { const m = (n - 1) / 2 | 0, sp = enPc(k, p) || !pistas[k] ? b - a : pistas[k](p)[1] - pistas[k](p)[0], q = escala === 'fina' ? s : Math.max(2 * s, bonito(Math.max(LOG.test(k) ? c * .06 : sp * .02, s))); for (let i = -m; i <= m; i++) mete(c + i * q); }
   else {
     let [x, y] = pistas[k] && !enPc(k, p) ? pistas[k](p) : [a, b]; x = Math.max(a, x); y = Math.min(b, y);
@@ -48,9 +49,9 @@ function montaIndice() {
     if (e.target.closest('.pt.x')) { const o = { [k]: INI[k] }; if (DEF[k][8]) o[uk(k)] = INI[uk(k)]; cen[k] = INI[k]; return cambia(o, true); }
     if (e.target.dataset.u) { const ks = /^l[1-4]$/.test(k) ? ['l1', 'l2', 'l3', 'l4'] : [k], pc = enPc(k, p), o = { [uk(k)]: pc ? 'mm' : '%' }; for (const q of ks) { const de = DEF[q][8].de(p); o[q] = Math.round(pc ? p[q] * de / 100 : 100 * p[q] / de); delete cen[q]; } cambia(o, true); } });
   I.addEventListener('keydown', e => { const k = def(e); if (e.target.matches('b') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); return e.target.click(); } if (!k || ops(DEF[k])) return; const s = DEF[k][4] * (e.shiftKey ? 10 : 1), d = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key], campo = e.target.tagName === 'INPUT';
-    if (campo && e.key === 'Enter') return e.target.blur(); if (campo && e.key === 'Escape') { e.target.value = coma(p[k]); return e.target.blur(); } if (!d || campo && /Left|Right/.test(e.key)) return; e.preventDefault(); let v = p[k] + d * s; if (k === 'lados' && v < 3) v = d > 0 ? 3 : 0; cambia({ [k]: ajusta(k, v) }, true); if (campo) { e.target.value = coma(p[k]); e.target.select(); } });
+    if (campo && e.key === 'Enter') return e.target.blur(); if (campo && e.key === 'Escape') { e.target.value = tx(k, p[k]); return e.target.blur(); } if (!d || campo && /Left|Right/.test(e.key)) return; e.preventDefault(); let v = p[k] + d * s; if (k === 'lados' && v < 3) v = d > 0 ? 3 : 0; if (k === 'celda' && v < .15) v = d > 0 ? .15 : 0; cambia({ [k]: ajusta(k, v) }, true); if (campo) { e.target.value = tx(k, p[k]); e.target.select(); } });
   I.addEventListener('focusin', e => { const k = def(e); if (k) { activo = k; ayuda(); } if (e.target.tagName === 'INPUT') e.target.select(); });
-  I.addEventListener('change', e => { const k = def(e); if (!k || e.target.tagName !== 'INPUT') return; const v = lee(e.target.value); if (v !== null) { cambia({ [k]: ajusta(k, v) }, true); cen[k] = p[k]; } e.target.value = coma(p[k]); pinta(); });
+  I.addEventListener('change', e => { const k = def(e); if (!k || e.target.tagName !== 'INPUT') return; const v = leeK(k, e.target.value); if (v !== null) { cambia({ [k]: ajusta(k, v) }, true); cen[k] = p[k]; } e.target.value = tx(k, p[k]); pinta(); });
   I.addEventListener('pointerover', e => { if (e.pointerType !== 'mouse' || e.buttons) return; const k = def(e); if (k && k !== activo) { activo = k; ayuda(); } });
   $('escala').onclick = e => { const z = e.target.closest('button')?.dataset.z; if (z) { escala = z; for (const k in cen) delete cen[k]; pinta(); } };
   $('cero').onclick = () => { for (const k in cen) delete cen[k]; cambia({ ...INI }, true); };
@@ -61,18 +62,18 @@ function montaIndice() {
   addEventListener('keydown', e => { if (e.key === 'Escape' && !$('arch').hidden) archivo(false); });
 }
 function ayuda() {                               // leyenda, y a su lado el rango del parámetro activo
-  const d = DEF[activo]; let t = ''; if (d) { t = nom(activo); if (!ops(d)) { const [a, b] = rango(activo, p); t += `: ${coma(a)} a ${coma(b)}${uni(activo) ? ' ' + uni(activo) : ''}`; if (enPc(activo, p)) t += `, ahora ${es(p[activo] * d[8].de(p) / 100)} mm`; else if (/\d\s*%? = |^±|^Positivo/.test(d[6] || '')) t += '. ' + d[6].split('. ')[0]; } }
+  const d = DEF[activo]; let t = ''; if (d) { t = nom(activo); if (!ops(d)) { const [a, b] = rango(activo, p); t += `: ${tx(activo, a)} a ${coma(b)}${uni(activo) ? ' ' + uni(activo) : ''}`; if (esAuto(activo, p[activo]) && ult) t += `, ahora ${es(AUTO[activo](ult.info), activo === 'celda' ? 2 : 1)} mm`; else if (enPc(activo, p)) t += `, ahora ${es(p[activo] * d[8].de(p) / 100)} mm`; else if (/\d\s*%? = |^±|^Positivo/.test(d[6] || '')) t += '. ' + d[6].split('. ')[0]; } }
   $('ayuda').innerHTML = `<span><i class="lg x"></i>Cambiado</span><span><i class="lg"></i>Inicial</span><span><i class="lb"></i>Entre dos valores</span><span class="ran">${t}</span>`;
 }
 function pinta() {
   for (const f of document.querySelectorAll('[data-f]')) {
     const k = f.dataset.f, d = DEF[k], v = visible(d, p); f.hidden = !v; if (!v) continue; const t = f.querySelector('.t'), n = f.querySelector('.pt'); n.classList.toggle('x', !igualIni(k)); n.tabIndex = igualIni(k) ? -1 : 0;
     if (ops(d)) { const h = opc(k).map(o => `<b role="button" tabindex="0" data-v="${o[0]}" aria-pressed="${o[0] === valDe(p, k)}" class="${o[0] === valDe(p, k) ? 'x' : ''}">${etq(k, o[0])}</b>`).join(''); if (t.dataset.h !== h) { const foco = document.activeElement?.closest?.('.t') === t; t.innerHTML = h; t.dataset.h = h; if (foco) t.querySelector('.x')?.focus(); } continue; }
-    if (tira !== k) { const M = marcas_(k); if (cen[k] === undefined && escala !== 'toda') cen[k] = p[k]; else if (escala !== 'toda' && (p[k] < M[0] || p[k] > M.at(-1))) { cen[k] = p[k]; } const h = marcas_(k).map(v => `<b data-v="${v}">${coma(v)}</b>`).join('') + '<i hidden></i>'; if (t.dataset.h !== h) { t.innerHTML = h; t.dataset.h = h; } }
+    if (tira !== k) { const M = marcas_(k); if (cen[k] === undefined && escala !== 'toda') cen[k] = p[k]; else if (escala !== 'toda' && (p[k] < M[0] || p[k] > M.at(-1))) { cen[k] = p[k]; } const h = marcas_(k).map(v => `<b data-v="${v}">${tx(k, v)}</b>`).join('') + '<i hidden></i>'; if (t.dataset.h !== h) { t.innerHTML = h; t.dataset.h = h; } }
     const B = [...t.querySelectorAll('b')], c = t.querySelector('i'); let en = false; for (const b of B) { const x = +b.dataset.v === p[k]; b.classList.toggle('x', x); en ||= x; }
     c.hidden = en; if (!en && B.length) { const j = B.findIndex(b => +b.dataset.v > p[k]); c.style.left = (j < 0 ? B.at(-1).offsetLeft + B.at(-1).offsetWidth + 3 : j === 0 ? -3 : (() => { const a = B[j - 1], b = B[j], q = (p[k] - a.dataset.v) / (b.dataset.v - a.dataset.v), x0 = a.offsetLeft + a.offsetWidth; return x0 + (b.offsetLeft - x0) * q; })()) + 'px'; }
-    t.setAttribute('aria-valuenow', p[k]); t.setAttribute('aria-valuetext', coma(p[k]) + ' ' + uni(k)); const [a, b] = rango(k, p); t.setAttribute('aria-valuemin', a); t.setAttribute('aria-valuemax', b);
-    const i = $('i-' + k); if (document.activeElement !== i) i.value = coma(p[k]); const u = f.querySelector('[data-u]'); if (u) { u.textContent = uni(k); u.setAttribute('aria-label', `Unidad de ${nom(k)}: ${uni(k)}. Cambiar`); }
+    t.setAttribute('aria-valuenow', p[k]); t.setAttribute('aria-valuetext', tx(k, p[k]) + (esAuto(k, p[k]) ? '' : ' ' + uni(k))); const [a, b] = rango(k, p); t.setAttribute('aria-valuemin', a); t.setAttribute('aria-valuemax', b);
+    const i = $('i-' + k); if (document.activeElement !== i) i.value = tx(k, p[k]); if (k in AUTO) i.nextElementSibling.textContent = p[k] ? uni(k) : ''; const u = f.querySelector('[data-u]'); if (u) { u.textContent = uni(k); u.setAttribute('aria-label', `Unidad de ${nom(k)}: ${uni(k)}. Cambiar`); }
   }
   for (const b of $('escala').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.z === escala);
   ayuda(); $('cod').value = Codigo.escribe(p); $('des').disabled = !hist.length; $('step').disabled = $('liso').disabled = !ult || ocupado;
@@ -90,7 +91,7 @@ const COMP = {
   patron: { n: 'Patrón', v: () => ['lentes', 'alternas', 'una', 'anillos', 'partidos'], de: q => ani(q) ? q.caras ? 'partidos' : 'anillos' : q.nlen * q.filas === 1 ? 'una' : q.tres === 'si' && q.filas > 1 ? 'alternas' : 'lentes',
     pon: (q, v) => COMP.patron.de(q) === v ? q : valida({ ...q, ...{ lentes: { tipo: 'lentes', tres: 'no', nlen: q.nlen * q.filas > 1 ? q.nlen : 4 }, alternas: { tipo: 'lentes', tres: 'si', nlen: Math.max(3, q.nlen), filas: Math.max(3, q.filas) }, una: { tipo: 'lentes', nlen: 1, filas: 1 }, anillos: { tipo: 'anillos', caras: 0 }, partidos: { tipo: 'anillos', caras: Math.max(8, q.nlen) } }[v] }), t: v => ({ lentes: 'Lentes', alternas: 'Alternadas', una: 'Una lente', anillos: 'Anillos', partidos: 'Partidos' })[v] },
 };
-const nomE = k => COMP[k]?.n || nom(k), deE = (q, k) => COMP[k] ? COMP[k].de(q) : q[k], ponE = (q, k, v) => COMP[k] ? COMP[k].pon(q, v) : valida({ ...q, [k]: v }), txE = (k, v) => COMP[k] ? COMP[k].t(v) : k === 'diamL' && !v ? 'Auto' : coma(v) + (enPc(k, H.base) ? ' %' : DEF[k][5] ? ' ' + DEF[k][5] : '');
+const nomE = k => COMP[k]?.n || nom(k), deE = (q, k) => COMP[k] ? COMP[k].de(q) : q[k], ponE = (q, k, v) => COMP[k] ? COMP[k].pon(q, v) : valida({ ...q, [k]: v }), txE = (k, v) => COMP[k] ? COMP[k].t(v) : k === 'diamL' && !v || esAuto(k, v) ? 'Auto' : coma(v) + (enPc(k, H.base) ? ' %' : DEF[k][5] ? ' ' + DEF[k][5] : '');
 const pasoDe = (k, f) => { const s = DEF[k][4], [a, b] = pistas[k] && !enPc(k, H.base) ? pistas[k](H.base) : rango(k, H.base), v = Math.abs(H.base[k]), g = v > (b - a) * .02 ? Math.min(v * .25, (b - a) / 6) || s : (b - a) / 10; return Math.max(s, fijo(Math.round(bonito(Math.max(s, g * f)) / s) * s, 3)); };
 // siempre devuelve n valores distintos, con el actual entre ellos
 function serie(k, n, salto = H.salto) {
@@ -149,12 +150,12 @@ function montaComp() {
 function pintaComp() {
   const Q = CMP.map(c => valida(Codigo.lee(c))), h = $('comp'), act = Codigo.escribe(p), mas = CMP.includes(act) || CMP.length > 3 ? '' : `<button data-a="mas">Añadir la lámpara actual</button>`;
   if (!Q.length) { h.innerHTML = `<p class="gr">Nada que comparar todavía.</p><p>${mas} <a href="#variacion">Elegir en Variación</a></p>`; return; }
-  const dif = Object.keys(DEF).filter(k => Q.some(q => visible(DEF[k], q)) && new Set(Q.map(q => visible(DEF[k], q) ? valDe(q, k) + '|' + (DEF[k][8] ? q[uk(k)] : '') : '–')).size > 1), v = (q, k) => !visible(DEF[k], q) ? '–' : etq(k, valDe(q, k)) + (ops(DEF[k]) ? '' : enPc(k, q) ? ' %' : DEF[k][5] ? ' ' + DEF[k][5] : '');
+  const dif = Object.keys(DEF).filter(k => Q.some(q => visible(DEF[k], q)) && new Set(Q.map(q => visible(DEF[k], q) ? valDe(q, k) + '|' + (DEF[k][8] ? q[uk(k)] : '') : '–')).size > 1), v = (q, k) => !visible(DEF[k], q) ? '–' : etq(k, valDe(q, k)) + (ops(DEF[k]) || esAuto(k, q[k]) ? '' : enPc(k, q) ? ' %' : DEF[k][5] ? ' ' + DEF[k][5] : '');
   h.innerHTML = `<div class="tc" style="--n:${Q.length}"><span></span>${Q.map((q, i) => `<canvas data-i="${i}" role="img" aria-label="Lámpara ${i + 1}"></canvas>`).join('')}` + dif.map(k => `<span class="k">${nom(k)}</span>` + Q.map(q => `<span>${v(q, k)}</span>`).join('')).join('') + `<span class="k"></span>` + Q.map((q, i) => `<span class="ac"><button data-a="def" data-c="${i}">Definir esta</button><button data-a="var" data-c="${i}">Variar</button><button data-a="quita" data-c="${i}">Quitar</button></span>`).join('') + `</div><p class="pc">${mas}</p>`;
   const C = [...h.querySelectorAll('canvas')], e = Math.min(...Q.map((q, i) => { const [d, z] = talla(q); return Math.min(C[i].clientWidth * .84 / d, C[i].clientHeight * .9 / z); })); C.forEach((c, i) => pieza(c, Q[i], { e }));
 }
 // guardadas: se abren desde cualquier fase
-function archivo(si) { $('arch').hidden = !si; $('barch').setAttribute('aria-expanded', si); if (si) { $('cod').value = Codigo.escribe(p); pieza($('mini'), p, { margen: .86 }); lista(); $('nom').focus({ preventScroll: true }); } }
+function archivo(si) { $('arch').hidden = !si; $('barch').setAttribute('aria-expanded', si); if (si) { $('cod').value = Codigo.escribe(p); pieza($('mini'), p, { margen: .86 }); $('nom').textContent = nombra(p); lista(); $('xarch').focus({ preventScroll: true }); } }
 
 // ----------------------------------------------------------------- 4 Definición
 let rot = .42, abierto = null, escribe_ = null, rafD = 0;
@@ -168,19 +169,20 @@ function trozos() {                                // la descripción, a trozos:
   if (p.lados) { t(', con planta de '); n('lados'); t(' lados'); } t(', '); o('cArr', cu); t(' por arriba y '); o('cAba', cu); t(' por abajo. ');
   if (len(p)) { t(p.nlen * p.filas > 1 ? 'La rodean ' : 'La cubre '); n('nlen'); t(p.nlen > 1 ? ' lentes' : ' lente'); if (p.filas > 1) { t(' por fila, en '); n('filas'); t(' filas' + (p.tres === 'si' ? ' alternadas,' : ',')); } t(' de '); if (p.modoAn === 'numero') { n('anl'); t(' anillos'); } else { t('anillos de '); n('anchoAn'); t(' mm'); } }
   else { t('La recorren '); if (p.modoAn === 'numero') { n('anillos'); t(' anillos continuos'); } else { t('anillos continuos de '); n('anchoAn'); t(' mm'); } if (p.caras) { t(' en '); n('caras'); t(' divisiones'); } }
-  t(' y hasta '); n('pmax'); t(' mm de relieve'); if (len(p) && p.nlen * p.filas > 1) { if (p.mezcla) { t(', que se mezclan un '); n('mezcla'); t(' %'); } else t(', sin mezclarse'); } t('. ');
+  if (p.pmax) { t(' y hasta '); n('pmax'); t(' mm de relieve'); } else { t(' y relieve '); n('pmax'); } if (len(p) && p.nlen * p.filas > 1) { if (p.mezcla) { t(', que se mezclan un '); n('mezcla'); t(' %'); } else t(', sin mezclarse'); } t('. ');
   if (p.filete) { t('Aristas redondeadas a '); n('filete'); t(' mm. '); }
   T[T.length - 1] = T.at(-1).trimEnd(); return T;
 }
-const plano_ = () => trozos().map(x => typeof x === 'string' ? x : x.o ? x.m[valDe(p, x.o)] : coma(x.abs ? Math.abs(p[x.k]) : p[x.k])).join('');
+const cifra = x => esAuto(x.k, p[x.k]) ? 'automático' : coma(x.abs ? Math.abs(p[x.k]) : p[x.k]);
+const plano_ = () => trozos().map(x => typeof x === 'string' ? x : x.o ? x.m[valDe(p, x.o)] : cifra(x)).join('');
 function frase() {
-  if (escribe_) return; const f = $('frase'); f.innerHTML = trozos().map(x => typeof x === 'string' ? x : x.o ? (abierto === x.o ? opc(x.o).map(o => `<button data-e="${o[0]}" data-o="${x.o}" class="${o[0] === valDe(p, x.o) ? 'x' : ''}">${x.m[o[0]]}</button>`).join(', ') : `<button data-o="${x.o}">${x.m[valDe(p, x.o)]}</button>`) : `<button data-k="${x.k}">${coma(x.abs ? Math.abs(p[x.k]) : p[x.k])}</button>`).join('').replace(/(<button[^>]*>[^<]*<\/button>)((?: (?:%|mm)\b| %)?[,.]?)/g, (_, b, u) => u ? `<span>${b}${u}</span>` : b);
+  if (escribe_) return; const f = $('frase'); f.innerHTML = trozos().map(x => typeof x === 'string' ? x : x.o ? (abierto === x.o ? opc(x.o).map(o => `<button data-e="${o[0]}" data-o="${x.o}" class="${o[0] === valDe(p, x.o) ? 'x' : ''}">${x.m[o[0]]}</button>`).join(', ') : `<button data-o="${x.o}">${x.m[valDe(p, x.o)]}</button>`) : `<button data-k="${x.k}">${cifra(x)}</button>`).join('').replace(/(<button[^>]*>[^<]*<\/button>)((?: (?:%|mm)\b| %)?[,.]?)/g, (_, b, u) => u ? `<span>${b}${u}</span>` : b);
   f.style.fontSize = ''; if (innerWidth > 800) { const m = f.parentNode.clientHeight - 4; let t = parseFloat(getComputedStyle(f).fontSize); while (f.offsetHeight > m && t > 24) f.style.fontSize = (t -= 1.5) + 'px'; }
 }
 function montaFicha() {
   $('frase').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) { abierto = null; return frase(); } if (b.dataset.e) { abierto = null; return eligeV(b.dataset.o, b.dataset.e); } if (b.dataset.o) { abierto = b.dataset.o; return frase(); }
-    const k = b.dataset.k, i = document.createElement('input'); i.value = coma(p[k]); i.inputMode = 'decimal'; i.setAttribute('aria-label', nom(k)); escribe_ = k; b.replaceWith(i); i.focus(); i.select();
-    const sal = si => { if (escribe_ !== k) return; escribe_ = null; const v = lee(i.value); if (si && v !== null) cambia({ [k]: ajusta(k, v) }, true); else frase(); }; i.onblur = () => sal(true); i.onkeydown = q => { if (q.key === 'Enter') i.blur(); if (q.key === 'Escape') sal(false); }; });
+    const k = b.dataset.k, i = document.createElement('input'); i.value = tx(k, p[k]); i.inputMode = 'decimal'; i.setAttribute('aria-label', nom(k)); escribe_ = k; b.replaceWith(i); i.focus(); i.select();
+    const sal = si => { if (escribe_ !== k) return; escribe_ = null; const v = leeK(k, i.value); if (si && v !== null) cambia({ [k]: ajusta(k, v) }, true); else frase(); }; i.onblur = () => sal(true); i.onkeydown = q => { if (q.key === 'Enter') i.blur(); if (q.key === 'Escape') sal(false); }; });
   const c = $('vd'); let g = null; c.onpointerdown = e => { g = e.clientX; c.setPointerCapture(e.pointerId); }; c.onpointermove = e => { if (g === null) return; rot += (e.clientX - g) * .008; g = e.clientX; cancelAnimationFrame(rafD); rafD = requestAnimationFrame(() => retrato(true)); }; c.onpointerup = c.onpointercancel = () => { if (g !== null) { g = null; cancelAnimationFrame(rafD); retrato(); } };
   $('bcs').onclick = () => { cotasS = !cotasS; $('bcs').setAttribute('aria-pressed', cotasS); dibS(); }; $('gdef').onclick = () => archivo(true);
   $('img').onclick = () => imagen(false); $('imgt').onclick = () => imagen(true);

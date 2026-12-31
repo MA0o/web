@@ -99,9 +99,15 @@ const Motor = (() => {
     const largo = c.sB - c.sA, ancho = PI2 * c.Rm;
     c.tope = p.tope || 60000; if (c.lentes && (c.perfilA === 'onda' || c.filete > 0) && !p.celda && c.tope > 50000) c.tope *= c.perfilA === 'onda' ? .55 : .42;   // en la onda el detalle lo ponen los cortes, no la rejilla
     c.celdaFija = !!p.celda; c.celda = Math.max(p.celda || 0, Math.sqrt(largo * ancho / c.tope));
-    if (c.lentes) c.L = redLentes(c);
+    if (c.lentes) c.L = redLentes(c); else if (!c.pmax) c.pmax = topeAuto(c, bordes(c).reduce((m, v, i, e) => i ? Math.max(m, v - e[i - 1]) : 0, 0));
     return c;
   }
+  // Relieve automático (pmax = 0): sin recortar lo que pide la óptica. El tope solo frena lo que
+  // ninguna cara plana resolvería: dientes más hondos que TA veces su ancho o que la mitad del radio.
+  const TA = 1.5;
+  const topeAuto = (c, w) => c.perfilA === 'onda' && c.lentes ? .35 * w : Math.max(.5, Math.min(150, TA * w, .5 * c.Rm));
+  // Triángulo automático (celda = 0): en proporción al tamaño de la pieza, para que todas pesen parecido
+  const celdaAuto = c => Math.round(20 * clamp(Math.sqrt(c.area) / 700, .15, 1)) / 20;
   function cabe(c) {
     const { fd, fl, fg, fa, fh } = c, x = Math.abs(c.foco[0]), r = fd / 2, z = c.focoZ;
     const v = { esfera: () => lin(0, Math.PI, 9).map(a => [x + r * Math.sin(a), z + r * Math.cos(a)]), tubo: () => [[x + r, z - fl / 2], [x + r, z], [x + r, z + fl / 2]], tuboh: () => [[Math.hypot(x + fl / 2, r), z - r], [Math.hypot(x + fl / 2, r), z + r]],
@@ -213,7 +219,7 @@ const Motor = (() => {
     // el ancho sale del radio de la lente y el número de anillos; un círculo interior
     // mayor sustituye a los primeros anillos sin estrechar los demás
     const rc = Math.min(ci > 0 ? ci / 2 : medio / anl, medio * .95), w0 = medio / anl, nr = Math.max(1, Math.round((medio - rc) / w0)), w = Rm < Infinity ? (medio - rc) / nr : w0;
-    const rp = Math.min(.35 * Math.min(w, rc), c.rejilla ? 1.3 * c.celda : clamp(.05 * Math.min(w, rc), .05, .4)), pmax = c.pmax, NA = 64;
+    const rp = Math.min(.35 * Math.min(w, rc), c.rejilla ? 1.3 * c.celda : clamp(.05 * Math.min(w, rc), .05, .4)), NA = 64; c.pmax ||= topeAuto(c, Math.max(w, rc)); const pmax = c.pmax;
     const alcance = Math.min(2 * c.Rm + c.S, sep * 4 + rc), K = Math.ceil((alcance - rc) / w) + 3, ini = k => k ? rc + (k - 1) * w : 0;
     const G = { L, Rm, kmax: Rm < Infinity ? nr : Infinity, w, rc, r: rp, K, NA, medio, sep, anl: nr + 1, sg: sep * c.mezcla / 100 * .5 };
     const zr = { foco: c.focoZ, base: 0, centro: c.H / 2, arriba: c.H }[c.cRef];
@@ -618,7 +624,7 @@ const Motor = (() => {
   function pantalla(p) {
     let c = preparar(p), m = construir(c);
     if (!c.ext) for (let i = 0; i < 2; i++) { c = preparar({ ...p, prof: m.info.prof + .01 }); m = construir(c); }
-    return { c, m };
+    m.info.celdaAuto = celdaAuto(c); return { c, m };
   }
 
   // Líneas del dibujo: contorno de anillos, celdas y bocas
@@ -689,6 +695,7 @@ const Motor = (() => {
   }
 
   function stl(p) {                             // STL binario en alta resolución
+    if (!p.celda) p = { ...p, celda: celdaAuto(preparar({ ...p, tope: 20000 })) };
     let { m } = pantalla(p), celda = p.celda;     // más de 4 M de triángulos (200 MB) no lo abre ningún laminador con soltura: se abre la malla lo justo
     for (let i = 0; i < 4 && m.idx.length > 1.2e7; i++) { celda *= Math.max(1.2, m.idx.length / 1.05e7); m = null; m = pantalla({ ...p, celda }).m; }
     const pos = Float32Array.from(m.pos), todos = m.idx, idx = new Uint32Array(todos.length);

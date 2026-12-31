@@ -8,13 +8,19 @@ function perfil(q) {
   const A = q.alto, R = rb(q), T = q.espesor, l = libre(q) ? ['l0', 'l1', 'l2', 'l3', 'l4'].map(k => enMm(k, q)) : null, sup = enMm('radioSup', q), med = enMm('radioMedio', q);
   const g = u => { if (q.forma === 'cono') return R + (sup - R) * u; if (q.forma === 'barril') return R + 4 * u * (1 - u) * (med - R); if (!l) return R;
     const x = Math.min(u * 4, 3.999999), i = x | 0, t = x - i, d = j => j <= 0 ? l[1] - l[0] : j >= 4 ? l[4] - l[3] : (l[j + 1] - l[j - 1]) / 2, a = l[i], b = l[i + 1], c = d(i), e = d(i + 1); return a + c * t + (3 * (b - a) - 2 * c - e) * t * t + (2 * (a - b) + c + e) * t * t * t; };
-  const cap = (tipo, dom, ag, r0) => { if (tipo === 'abierta') return { h: 0 }; if (tipo === 'tapa') { const k = Math.min(q.canto, .45 * r0); return { h: k, r: z => r0 - k + Math.sqrt(Math.max(0, k * k - z * z)) }; } const H = r0 * dom / 100; return { h: H * Math.sqrt(Math.max(0, 1 - (Math.min(ag / 2, .8 * r0) / r0) ** 2)), r: z => r0 * Math.sqrt(Math.max(0, 1 - (z / H) ** 2)) }; };
-  const ar = cap(q.cArr, q.domArr, q.agArr, g(1) + T), ab = cap(q.cAba, q.domAba, q.agAba, g(0) + T), H = A + ar.h + ab.h, off = q.u_fOff === '%' ? H * q.fOff / 100 : q.fOff, foco = { base: 0, centro: H / 2, arriba: H }[q.fRef] + (q.fRef === 'arriba' ? -off : off) - ab.h;
+  const cap = (tipo, dom, ag, r0, m) => { if (tipo === 'abierta') return { h: 0 }; if (tipo === 'tapa') { const k = Math.min(q.canto, .45 * r0); return { h: k, r: z => r0 - k + Math.sqrt(Math.max(0, k * k - z * z)) }; } // la misma curva que la pieza: sale con la inclinación que trae el cuerpo y se cierra en el eje
+      const H = (r0 - T) * dom / 100 + T, mm = Math.max(-1.5, Math.min(1.5, m)), a = Math.max(.15 * r0, r0 + mm * .5523 * H), b = Math.min(.5523 * r0, a), Y = t => H * t * (3 * .5523 * (1 - t) ** 2 + 3 * (1 - t) * t + t * t), X = t => (1 - t) ** 3 * r0 + 3 * (1 - t) ** 2 * t * a + 3 * (1 - t) * t * t * b;
+      const bus = f => { let i = 0, j = 1; for (let k = 0; k < 24; k++) { const c = (i + j) / 2; f(c) ? i = c : j = c; } return i; }, hu = Math.min(ag / 2, .8 * r0);
+      return { h: hu > 0 ? Y(bus(t => X(t) > hu)) : H, r: z => X(bus(t => Y(t) < z)) };
+  };
+  const ar = cap(q.cArr, q.domArr, q.agArr, g(1) + T, (g(1) - g(.998)) / (.002 * A)), ab = cap(q.cAba, q.domAba, q.agAba, g(0) + T, (g(0) - g(.002)) / (.002 * A)), H = A + ar.h + ab.h, off = q.u_fOff === '%' ? H * q.fOff / 100 : q.fOff, foco = { base: 0, centro: H / 2, arriba: H }[q.fRef] + (q.fRef === 'arriba' ? -off : off) - ab.h;
   let max = 0, min = 1e9; for (let i = 0; i <= 40; i++) { const r = g(i / 40) + T; max = Math.max(max, r); min = Math.min(min, r); }
+  let tot = max; for (const [c, t] of [[ar, q.cArr], [ab, q.cAba]]) if (t === 'cupula') for (let i = 1; i < 20; i++) tot = Math.max(tot, c.r(c.h * i / 20));   // la cúpula puede ser más ancha que el cuerpo
   const N = q.nlen, M = q.filas, le = len(q), an = N > 1 ? 2 * min * Math.sin(Math.PI / N) : 2 * min, vec = Math.min(an, M > 1 ? A / M : an) / 2, diam = q.u_diamL === '%' ? 2 * vec * q.diamL / 100 : q.diamL, medio = diam > 0 ? diam / 2 : N * M === 1 ? .8 * min : vec;
   const paso = le ? (q.modoAn === 'ancho' ? q.anchoAn : medio / q.anl) : q.modoAn === 'ancho' ? q.anchoAn : H / q.anillos, ci = le ? (q.u_cint === '%' ? 2 * medio * q.cint / 100 : q.cint) / 2 : enMm('centro', q) / 2;
   const zr = { foco, base: 0, centro: A / 2, arriba: A }[q.cRef], C = !le ? [foco] : Array.from({ length: M }, (_, i) => Math.min(A, Math.max(0, (M === 1 ? zr : A * (i + .5) / M) + enMm('dzL', q)))), ext = q.cara === 'exterior';
-  return { z0: -ab.h, z1: A + ar.h, A, max, vec, paso, ci: ci || paso, C, foco, lim: diam > 0 ? diam / 2 : 0, he: ext ? Math.min(q.pmax, paso * 2) : 0, k: Math.min(2.1, q.pmax / paso) * (ext ? 1 : .45), rM: (min + max) / 2,
+  const pm = q.pmax || (le && q.perfilA === 'onda' ? .35 : 1.5) * paso;   // automático: el mismo tope que usa el motor
+  return { z0: -ab.h, z1: A + ar.h, A, max: tot, vec, paso, ci: ci || paso, C, foco, lim: diam > 0 ? diam / 2 : 0, he: ext ? Math.min(pm, paso * 2) : 0, k: Math.min(2.1, pm / paso) * (ext ? 1 : .45), rM: (min + max) / 2,
     radio: z => z < 0 ? (z < -ab.h || !ab.h ? -1 : ab.r(-z)) : z > A ? (z > A + ar.h || !ar.h ? -1 : ar.r(z - A)) : g(z / A) + T };
 }
 const talla = q => { const f = perfil(q); return [2 * (f.max + f.he), f.z1 - f.z0]; };

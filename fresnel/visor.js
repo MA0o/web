@@ -44,7 +44,7 @@ const G = [
       ['cint', 'Diámetro del círculo interior', 0, 600, 1, 'mm', '0 = como un anillo más. Al agrandarlo sustituye a los primeros anillos; los demás conservan su ancho', len, { r: [0, 90], de: () => ult?.info.diamLente || 100, t: '% del diámetro de la lente' }],
       ['centro', 'Zona central', 0, 1500, 1, 'mm', 'Sección frente al foco. 0 = igual que los demás anillos', ani, { r: [0, 90], de: p => p.alto, t: '% del alto del cuerpo' }],
       ['perfilA', 'Perfil', [['fresnel', 'Diente Fresnel'], ['onda', 'Onda suave']], 'b', p => len(p) && p.perfilA === 'onda'],
-      ['pmax', 'Relieve máximo', .5, 150, .5, 'mm', 'Cuánto sobresalen. Si la óptica pide más, se recorta y concentra menos']]],
+      ['pmax', 'Relieve máximo', 0, 150, .5, 'mm', 'Auto = el que pida la óptica, hasta 1,5 veces el ancho del anillo. Cuánto sobresalen. Si la óptica pide más, se recorta y concentra menos']]],
     ['Tamaño y posición de cada lente', [
       ['diamL', 'Diámetro máximo', 0, 1500, 1, 'mm', '0 = automático. Con un valor, fuera queda la pared lisa', len, { r: [0, 300], de: () => ult?.info.sep || 100, t: '% de la distancia entre lentes' }],
       ['cRef', 'Altura de los centros', [['foco', 'La del foco'], ['base', 'Abajo'], ['centro', 'Centro'], ['arriba', 'Arriba']], 's', p => len(p) && p.filas === 1],
@@ -53,12 +53,13 @@ const G = [
     ['Aristas', [['filete', 'Radio de filete', 0, 20, .1, 'mm', 'Redondea crestas y valles, también en el STL. Donde no cabe, se reduce solo. Cuanto mayor, menos concentra la luz', p => ani(p) || p.perfilA !== 'onda']]],
     ['Difusión', [['difV', 'Apertura del haz', 0, 35, 1, '±°', 'Curva cada diente para abrir la luz'], ['difH', 'Apertura horizontal', 0, 35, 1, '±°', 'Ensancha la franja iluminada', p => ani(p) && (p.caras > 0 || p.lados > 0 || p.focoX != 0)], ['rugosidad', 'Dispersión del acabado', 0, 20, .5, '°', 'Solo afecta a la simulación: 0 pulido, 10 mate']]],
     ['Fabricación', [['material', 'Material', [['resina', 'Resina (n 1,51)'], ['pmma', 'PMMA (n 1,49)'], ['petg', 'PETG (n 1,57)'], ['pla', 'PLA (n 1,46)'], ['pc', 'Policarbonato (n 1,585)']], 's'], ['cara', 'Relieve en la cara', [['exterior', 'Exterior'], ['interior', 'Interior']], 'b'], ['espesor', 'Pared mínima', .8, 15, .1, 'mm'], ['borde', 'Aro liso en los bordes abiertos', 0, 100, .5, 'mm'],
-      ['segmentos', 'Tramos por diente', 1, 16, 1, '', '1 = diente de cara recta, más fácil de mecanizar', ani], ['celda', 'Triángulo del STL', .15, 2, .05, 'mm', 'Los bordes de los anillos salen limpios con cualquier valor. 0,8 basta para casi todo; más pequeño pesa más']]]]]];
+      ['segmentos', 'Tramos por diente', 1, 16, 1, '', '1 = diente de cara recta, más fácil de mecanizar', ani], ['celda', 'Triángulo del STL', 0, 2, .05, 'mm', 'Auto = según el tamaño de la pieza. Los bordes de los anillos salen limpios con cualquier valor. 0,8 basta para casi todo; más pequeño pesa más']]]]]];
 const DEF = {}; for (const [, , gs] of G) for (const [, cs] of gs) for (const d of cs) DEF[d[0]] = d;
 DEF.forma[2] = [['cilindro', 'Cilindro'], ['cono', 'Cono'], ['barril', 'Bombé'], ['cintura', 'Cintura'], ['libre', 'Libre']];   // «Cintura» es un bombé con el centro más estrecho
 const ops = d => Array.isArray(d[2]), uk = k => /^l[1-4]$/.test(k) ? 'u_l' : 'u_' + k, visible = (d, p) => { const f = d[ops(d) ? 4 : 7]; return f ? f(p) : true; };
 const LOG = /^(radio|radioSup|radioMedio|l\d|alto)$/, enPc = (k, q) => DEF[k][8] && q[uk(k)] === '%', rango = (k, q) => enPc(k, q) ? DEF[k][8].r : [DEF[k][2], DEF[k][3]];
-const pistas = { fOff: q => { const h = alt(q); return q.fRef === 'centro' ? [-h / 2, h / 2] : [0, h]; }, dzL: q => [-q.alto / 2, q.alto / 2], centro: q => [0, q.alto], focoX: q => [-rb(q), rb(q)], diamL: q => [0, Math.max(100, rb(q) * 3)], cint: q => [0, Math.max(50, rb(q) * 1.5)], pmax: q => [.5, Math.max(20, rb(q) * .4)], fd: q => [0, 2 * rb(q)], fl: q => [1, Math.max(2 * rb(q), q.alto)], fa: q => [1, 2 * rb(q)], fh: q => [0, q.alto], canto: q => [1, Math.max(10, rb(q) * .45)], agArr: q => [0, 2 * rb(q)], agAba: q => [0, 2 * rb(q)], filete: () => [0, 6] };
+const AUTO = { pmax: i => i.prof, celda: i => i.celdaAuto }, esAuto = (k, v) => k in AUTO && !v;   // aquí 0 es «Auto»; la función dice cuánto sale
+const pistas = { celda: () => [.15, 2], fOff: q => { const h = alt(q); return q.fRef === 'centro' ? [-h / 2, h / 2] : [0, h]; }, dzL: q => [-q.alto / 2, q.alto / 2], centro: q => [0, q.alto], focoX: q => [-rb(q), rb(q)], diamL: q => [0, Math.max(100, rb(q) * 3)], cint: q => [0, Math.max(50, rb(q) * 1.5)], pmax: q => [.5, Math.max(20, rb(q) * .4)], fd: q => [0, 2 * rb(q)], fl: q => [1, Math.max(2 * rb(q), q.alto)], fa: q => [1, 2 * rb(q)], fh: q => [0, q.alto], canto: q => [1, Math.max(10, rb(q) * .45)], agArr: q => [0, 2 * rb(q)], agAba: q => [0, 2 * rb(q)], filete: () => [0, 6] };
 const movil = Math.min(screen.width, screen.height) < 700;
 const TIP = [['G9', { fuente: 'tubo', fd: 15, fl: 40 }], ['E14 vela', { fuente: 'tubo', fd: 35, fl: 70 }], ['E27 estándar', { fuente: 'esfera', fd: 60 }], ['E27 globo 95', { fuente: 'esfera', fd: 95 }], ['E27 globo 125', { fuente: 'esfera', fd: 125 }], ['E27 tubular 300', { fuente: 'tubo', fd: 30, fl: 280 }], ['COB 15 mm hacia arriba', { fuente: 'disco', fd: 15, emision: 'arriba' }], ['Tubo T5 de 300', { fuente: 'tubo', fd: 16, fl: 300 }], ['Aro de tira LED 100', { fuente: 'aro', fd: 100, fg: 8, emision: 'fuera' }]];
 let p = { ...INI }, hist = [], ult = null, sim = null, extra = null, cam = { a: -.5, e: .3, d: 1.28 }, zoom = null, W, pid = 0, ocupado = false, estilo = 'solido', corte = false, conRayos = true, cotas = false;
@@ -66,7 +67,7 @@ const valida = q => {                          // claves conocidas, en rango y r
   if (q && q.tipo && !('fRef' in q)) q = Codigo.migra(q);
   const r = Codigo.redondea({ ...INI, ...q });
   for (const k in DEF) if (!ops(DEF[k])) { const [a, b] = rango(k, r); r[k] = Math.min(b, Math.max(a, r[k])); }
-  if (r.lados && r.lados < 3) r.lados = 3;
+  if (r.lados && r.lados < 3) r.lados = 3; if (r.celda && r.celda < .15) r.celda = .15;
   if (ani(r)) for (const k of ['patArr', 'patAba']) if (r[k] === 'axial') r[k] = 'sigue';   // en anillos continuos es lo mismo
   return r;
 };
@@ -512,8 +513,8 @@ function datos() {
     $('dl').innerHTML = [[`Luz a menos de 15° ${len(p) ? 'del eje' : 'de la normal'}`, q(f.d15, f.enl)], ['La misma, sin lente', q(l.d15, l.enl)], ['Sale por la pared', q(f.pared, f.n)], ['Por las bocas', q(f.bocas, f.n)], ['Alto total', es(i.alto) + ' mm'], ['Ø exterior', es(i.diam) + ' mm'], ...(len(p) ? [['Cruza las lentes', q(f.enl, f.n)]] : []), ['Material', es(i.vol) + ' cm³'], ['Anillos', es(i.anillos)], ['Ancho de anillo', es(i.paso, 1) + ' mm'], ['Relieve', es(i.prof, 1) + ' mm']].map(([t, d]) => `<div><dt>${t}</dt><dd>${d}</dd></div>`).join('');
   }
   if (i.cerrada) a.push('Está cerrada por los dos lados. Deja una abertura en Cierres para meter la luz y vaciar la resina.');
-  if (len(p) && cor > .05) a.push(`En el ${es(100 * cor)} % de la lente, el relieve no basta para dirigir la luz. Usa más anillos o sube el relieve máximo${p.nlen < 4 ? '. Una lente que abraza más de unos 90° no puede doblar la luz de sus bordes: reduce el diámetro máximo' : ''}.`);
-  if (!len(p) && cor > .02) a.push(i.tapado ? `En el ${es(100 * cor)} % de la superficie, la óptica pide más relieve del permitido. Usa más anillos, reduce la zona central o sube el relieve máximo.` : `En el ${es(100 * cor)} % de la superficie, el rayo llega demasiado inclinado y no alcanza la normal. Aumenta el radio, baja el alto${p.cara === 'interior' ? ', pasa el relieve al exterior' : ''} o centra el foco.`);
+  if (len(p) && cor > .05) a.push(`En el ${es(100 * cor)} % de la lente, el relieve no basta para dirigir la luz. Usa más anillos${p.pmax ? ' o sube el relieve máximo' : ''}${p.nlen < 4 ? '. Una lente que abraza más de unos 90° no puede doblar la luz de sus bordes: reduce el diámetro máximo' : ''}.`);
+  if (!len(p) && cor > .02) a.push(i.tapado ? `En el ${es(100 * cor)} % de la superficie, la óptica pide más relieve del permitido. Usa más anillos${p.pmax ? ', reduce la zona central o sube el relieve máximo' : ' o reduce la zona central'}.` : `En el ${es(100 * cor)} % de la superficie, el rayo llega demasiado inclinado y no alcanza la normal. Aumenta el radio, baja el alto${p.cara === 'interior' ? ', pasa el relieve al exterior' : ''} o centra el foco.`);
   if (i.paso < 1) a.push('Anillos de menos de 1 mm: difíciles de imprimir y de limpiar. Usa menos.');
   if (i.caras && i.caras !== p.caras && p.caras) a.push(`Se usan ${i.caras} divisiones: tienen que ser múltiplo del número de lados.`);
   $('avisos').innerHTML = a.map(t => `<li><span>${t}</span></li>`).join('');
@@ -541,7 +542,7 @@ const LS = 'fresnel-guardadas';
 function carga(q, txt) { hist.push({ ...p }); p = valida(q); antes = null; document.activeElement?.blur(); pinta(); pide(true); cm(txt); }
 function abre() {
   const q = Codigo.lee($('pega').value);
-  if (!q) return cm('Ese código no es válido. Cópialo entero, incluido el principio («F4-»).');
+  if (!q) return cm('Ese código no es válido. Cópialo entero, incluido el principio («F5-»).');
   $('pega').value = ''; carga(q, 'Configuración abierta. «Deshacer» recupera la anterior.');
 }
 $('abre').onclick = abre; $('pega').onkeydown = e => { if (e.key === 'Enter') abre(); };
@@ -562,16 +563,22 @@ function lista() {
       catch { x.disabled = false; cm('No se ha podido borrar. Vuelve a intentarlo.'); }
     };
     const q = Codigo.lee(g.codigo), cv = document.createElement('canvas'), k = document.createElement('button'); const tk = () => { k.textContent = CMP.includes(g.codigo) ? 'Quitar de comparación' : 'Comparar'; }; tk(); k.onclick = () => { compara(g.codigo); tk(); };
-    cv.onclick = a.onclick; li.append(cv, b, a, k, x); u.append(li); if (q && !$('arch').hidden) pieza(cv, q, { margen: .86 });
+    cv.onclick = a.onclick; const c = document.createElement('button'); c.textContent = 'Código'; c.setAttribute('aria-label', 'Copiar el código de ' + g.nombre);
+    c.onclick = async () => {                      // la respuesta va en el propio botón: el mensaje general puede quedar fuera de pantalla
+      try { await navigator.clipboard.writeText(g.codigo); c.textContent = 'Copiado'; setTimeout(() => { c.textContent = 'Código'; }, 2000); }
+      catch { c.textContent = g.codigo; c.style.userSelect = c.style.webkitUserSelect = 'text'; c.style.textAlign = 'left'; getSelection().selectAllChildren(c); }
+    };
+    li.append(cv, b, a, c, k, x); u.append(li); if (q && !$('arch').hidden) pieza(cv, q, { margen: .86 });
   }
 }
+const nombra = p => `${len(p) ? p.nlen * p.filas + (p.nlen * p.filas > 1 ? ' lentes' : ' lente') : p.anillos + ' anillos'}, ${{ barril: 'bombé' }[sil(p)] || sil(p)}, alto ${p.alto}`;
 $('guar').onclick = async () => {
-  const nombre = $('nom').value.trim() || `${len(p) ? p.nlen * p.filas + (p.nlen * p.filas > 1 ? ' lentes' : ' lente') : p.anillos + ' anillos'}, ${p.forma}, alto ${p.alto}`;
+  const nombre = nombra(p);
   const id = 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), g = { nombre, codigo: Codigo.escribe(p), fecha: Date.now() };
   $('guar').disabled = true;
   try {
     if (DB) await DB.doc(base + '/' + id).set(g); else { const n = [{ id, ...g }, ...guardadas]; localStorage.setItem(LS, JSON.stringify(n)); guardadas = n; }
-    $('nom').value = ''; cm(`«${nombre}» guardada${DB ? '' : ' solo en este dispositivo'}.`);
+    cm(`«${nombre}» guardada${DB ? '' : ' solo en este dispositivo'}.`);
   } catch { cm('No se ha podido guardar. Copia el código para no perderla.'); }
   lista();
 };
