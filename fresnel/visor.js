@@ -133,7 +133,7 @@ const alDia = () => !!ult && !ult.rapido && ult.clave === JSON.stringify(p);
 const densR = () => V.rn / (movil ? 350 : 200);
 const conV = o => ({ ...o, corteG: V.kg * Math.PI / 180, corteA: V.ka * Math.PI / 180 });
 function pide(ya) {
-  try { localStorage.setItem('fresnel3', JSON.stringify(p)); } catch { }
+  if (JSON.stringify(p) !== bienvenida) { bienvenida = ''; try { localStorage.setItem('fresnel3', JSON.stringify(p)); } catch { } }
   // borrador inmediato mientras se arrastra; malla fina y simulación al parar
   clearTimeout(temp); const id = ++pid;
   if (fina && !exporta) motor();               // el cambio cancela el cálculo anterior: si no, habría que esperarlo entero
@@ -506,6 +506,7 @@ function grafica() {
   s.innerHTML = `<defs><pattern id="rg" patternUnits="userSpaceOnUse" width="4" height="4" patternTransform="rotate(45)"><rect width="1" height="4" fill="var(--ink)"/></pattern></defs><polygon points="0,${B} ${L(D[0])} ${w},${B}" fill="url(#rg)"/><polyline points="${L(D[1])}" fill="none" stroke="var(--ink)" stroke-width="2"/><line x1="0" x2="${w}" y1="${B}" y2="${B}" stroke="var(--ink)"/>` +
     [[-90, 'start'], [0, 'middle'], [90, 'end']].map(([g, a]) => `<text x="${(g + 90) / 180 * w}" y="${h - 5}" text-anchor="${a}">${g ? g + '°' : len(p) ? 'eje' : 'normal'}</text>`).join('') + `<text x="0" y="14" style="fill:var(--ink)">con lente: línea</text><text x="0" y="30">sin lente: rayado</text>`;
 }
+const AVISOS = false;                          // true vuelve a mostrar los consejos de óptica y fabricación sobre el índice
 function datos() {
   const i = ult.info, a = [], cor = i.recorte;
   if (sim) {
@@ -517,7 +518,7 @@ function datos() {
   if (!len(p) && cor > .02) a.push(i.tapado ? `En el ${es(100 * cor)} % de la superficie, la óptica pide más relieve del permitido. Usa más anillos${p.pmax ? ', reduce la zona central o sube el relieve máximo' : ' o reduce la zona central'}.` : `En el ${es(100 * cor)} % de la superficie, el rayo llega demasiado inclinado y no alcanza la normal. Aumenta el radio, baja el alto${p.cara === 'interior' ? ', pasa el relieve al exterior' : ''} o centra el foco.`);
   if (i.paso < 1) a.push('Anillos de menos de 1 mm: difíciles de imprimir y de limpiar. Usa menos.');
   if (i.caras && i.caras !== p.caras && p.caras) a.push(`Se usan ${i.caras} divisiones: tienen que ser múltiplo del número de lados.`);
-  $('avisos').innerHTML = a.map(t => `<li><span>${t}</span></li>`).join('');
+  $('avisos').innerHTML = !AVISOS ? '' : a.map(t => `<li><span>${t}</span></li>`).join('');
 }
 
 // ---------------------------------------------------------------- exportar
@@ -596,6 +597,24 @@ function enLocal() { if (guardadas) return; try { guardadas = JSON.parse(localSt
 }
 
 // ---------------------------------------------------------------- arranque
+// Lámpara de bienvenida: distinta cada vez y con carácter. Proporciones, cúpulas y relieves exagerados; solo se evita lo que
+// el motor no puede calcular con soltura (demasiadas lentes o anillos muy finos).
+function alAzar(R = Math.random) {
+  const en = (a, b) => a + (b - a) * R(), ent = (a, b) => Math.floor(en(a, b + 1)), de = o => { let x = R() * Object.values(o).reduce((a, b) => a + b); for (const k in o) if ((x -= o[k]) < 0) return k; return Object.keys(o)[0]; };
+  for (let i = 0; i < 80; i++) {
+    const f = de({ cilindro: 12, cono: 22, barril: 34, cintura: 32 }), r = en(35, 100), q = { ...INI, forma: f === 'cintura' ? 'barril' : f, radio: r, alto: r * Math.exp(en(-.6, 1.6)), lados: +de({ 0: 64, 3: 7, 4: 8, 5: 6, 6: 8, 8: 7 }) };
+    if (f === 'cono') q.radioSup = r * (R() < .6 ? en(.12, .55) : en(1.6, 2.6)); if (f === 'barril') q.radioMedio = r * en(1.4, 2.7); if (f === 'cintura') q.radioMedio = Math.max(16, r * en(.22, .6));
+    q.cArr = de({ abierta: 32, cupula: 54, tapa: 14 }); q.cAba = de({ abierta: 42, cupula: 48, tapa: 10 }); q.domArr = ent(6, 36) * 5; q.domAba = ent(6, 36) * 5; q.canto = ent(4, 35);
+    if (R() < .84) {
+      q.nlen = ent(3, 12); q.filas = +de({ 1: 40, 2: 22, 3: 18, 4: 12, 5: 8 }); if (q.nlen * q.filas > 36) continue; q.tres = q.filas > 1 && R() < .65 ? 'si' : 'no'; q.mezcla = ent(0, 20) * 5; q.anl = +de({ 2: 10, 3: 16, 5: 24, 8: 24, 12: 16, 18: 10 });
+      if (R() < .25) { q.u_diamL = '%'; q.diamL = ent(9, 17) * 5; q.anl = Math.min(8, q.anl); } if (R() < .2) { q.u_cint = '%'; q.cint = ent(6, 14) * 5; }
+    } else { q.tipo = 'anillos'; q.anillos = +de({ 6: 35, 10: 30, 18: 20, 30: 15 }); if (R() < .5) q.caras = ent(3, 16) * 2; }
+    const v = valida(q), [d, h] = talla(v), w = perfil(v).paso; if (w < 2.2 || h / d > 3.8 || h / d < .3 || d < 90 || d > 480 || h > 620) continue;
+    q.pmax = Math.max(3, Math.min(40, w * en(1, 2))); return valida(q);
+  }
+  return { ...INI };
+}
+let bienvenida = '';                           // mientras no se toque, no sustituye a la última lámpara en la que se trabajó
 function recibe({ data: m }) {
   if (m.stl || m.step || m.falloStl || m.falloStep) exporta = false;
   if (m.stl) return guarda(nombre() + '.stl', new Blob([m.stl]), ` (${es((m.stl.byteLength - 84) / 5e7, 1)} M triángulos, ${es(m.stl.byteLength / 1e6)} MB)`).finally(() => { $('stl').disabled = !ult; });
@@ -614,7 +633,8 @@ const hot = window.claude?.hot;
 const arranca = d => {
   let g = null; try { g = JSON.parse(localStorage.getItem('fresnel3')); } catch { }
   if (g && !g.tipo) g = null;                  // guardado de la primera versión
-  p = valida(d?.p?.tipo ? d.p : g || INI); hist = Array.isArray(d?.hist) ? d.hist.map(valida) : [];
+  if (d?.p?.tipo) { p = valida(d.p); hist = Array.isArray(d.hist) ? d.hist.map(valida) : []; }
+  else { p = alAzar(); bienvenida = JSON.stringify(p); hist = g ? [valida(g)] : []; }   // «Deshacer» recupera la última de la visita anterior
   temaVista(); montaIndice(); try { inicia3(); } catch { $('err').hidden = false; $('err').textContent = 'Este navegador no puede mostrar el 3D. El resto funciona.'; }
   motor();
   pinta(); pide(true); ponFase(location.hash.slice(1));
