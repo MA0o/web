@@ -1,0 +1,6 @@
+Copia la carpeta «fresnel» en la raíz de la web. Queda en tudominio/fresnel/
+
+- No abre con doble clic: necesita servidor. En local: npx serve
+- Ocultar la descarga de STL y STEP a las visitas: en index.html, data-piezas="no"
+- El título de arriba a la izquierda enlaza a la portada de la web (href="/")
+- Lo guardado se queda en el navegador de cada visita

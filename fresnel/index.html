@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="es" data-piezas="si"><head><meta charset="utf-8">
+<script>/* sin la barra final, las rutas relativas no cargarían */if(!/\/$|\.html$/.test(location.pathname))location.replace(location.pathname+"/"+location.search+location.hash)</script>
+<title>Pantallas Fresnel</title>
+<meta name="description" content="Configurador de pantallas de lámpara con lente Fresnel: diseña, compara y descarga la pieza.">
+<meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="letra.css"><link rel="stylesheet" href="estilo.css"></head>
+<body data-fase="configuracion">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="fb" x="-2%" y="-4%" width="104%" height="108%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency=".55" numOctaves="2" seed="4" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="1" xChannelSelector="R" yChannelSelector="G"/><feGaussianBlur stdDeviation=".3"/><feComponentTransfer result="t"><feFuncA type="linear" slope="2.3" intercept="-.5"/></feComponentTransfer><feGaussianBlur stdDeviation="0"/></filter><filter id="fg" x="-2%" y="-4%" width="104%" height="108%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency=".55" numOctaves="2" seed="4" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="1" xChannelSelector="R" yChannelSelector="G"/><feGaussianBlur stdDeviation=".3"/><feComponentTransfer result="t"><feFuncA type="linear" slope="2.3" intercept="-.5"/></feComponentTransfer><feGaussianBlur stdDeviation="0"/></filter><filter id="fs" x="-2%" y="-4%" width="104%" height="108%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency=".55" numOctaves="2" seed="4" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="1" xChannelSelector="R" yChannelSelector="G"/><feGaussianBlur stdDeviation=".3"/><feComponentTransfer result="t"><feFuncA type="linear" slope="2.3" intercept="-.5"/></feComponentTransfer><feGaussianBlur stdDeviation="0"/></filter></svg>
+<header id="cab"><p><a href="/">Pantallas Fresnel</a></p><nav id="fases" aria-label="Fases"><a href="#configuracion">Configuración<i></i></a><a href="#variacion">Variación<i></i></a><a href="#comparacion">Comparación<b id="nc"></b><i></i></a><a href="#definicion">Definición<i></i></a></nav><div id="gl"><button id="barch" aria-expanded="false">Guardadas</button><button id="des" disabled>Deshacer</button><button id="tema"></button></div></header>
+
+<main id="f-configuracion">
+<div id="esc">
+  <div id="lienzo"><canvas id="v3" aria-label="Modelo 3D"></canvas><div id="eti"></div><div id="placa"></div><div id="nav"><svg id="ejes" viewBox="-52 -52 104 104" role="group" aria-label="Ejes de navegación"></svg><button id="orto" role="switch" aria-checked="false" aria-label="Proyección ortogonal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M2 5L15 8V16L2 19ZM15 8L22 7V17L15 16M2 5L12 4L22 7"/></svg><i></i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M3 9H15V21H3ZM3 9L9 3H21V15L15 21M15 9L21 3"/></svg></button></div><p id="err" hidden role="alert"></p></div>
+  <div id="ops"><div class="seg" id="estilos" role="group" aria-label="Estilo"><button data-e="solido" aria-pressed="true">Sólido</button><button data-e="lineas" aria-pressed="false">Líneas</button><button data-e="malla" aria-pressed="false">Malla</button></div>
+    <div class="seg" role="group" aria-label="Mostrar"><button id="corte" aria-pressed="false">Corte</button><button id="brayos" aria-pressed="true">Rayos</button><button id="bcotas" aria-pressed="false">Cotas</button></div><button id="bver" aria-expanded="false" aria-controls="ver">Ajustes</button><p id="pie">Calculando…</p></div>
+  <div id="ver" role="region" aria-label="Ajustes de vista" hidden></div>
+</div>
+<div id="panel">
+  <ul id="avisos" aria-live="polite"></ul>
+  <div id="escala" role="group" aria-label="Escala de los valores"><span>Escala</span><button data-z="toda">Toda<i></i></button><button data-z="cerca">Cerca<i></i></button><button data-z="fina">Fina<i></i></button></div>
+  <div id="indice"></div>
+  <p id="cola"><button id="cero">Volver a los valores iniciales</button></p>
+  <p id="ayuda" aria-live="polite"></p>
+</div>
+</main>
+
+<section id="arch" role="dialog" aria-label="Lámparas guardadas" hidden><div class="ca"><h2>Guardadas</h2><button id="xarch">Cerrar</button></div>
+<div class="nu"><canvas id="mini" aria-hidden="true"></canvas><div><label for="nom">Guardar la lámpara actual</label><div class="fila"><input id="nom" maxlength="60" placeholder="Nombre" autocomplete="off"><button id="guar">Guardar</button></div><p id="cmsg" role="status"></p></div><div><label for="cod">Su código, para copiar o enviar</label><div class="fila"><textarea id="cod" rows="1" readonly spellcheck="false"></textarea><button id="cop">Copiar</button></div><label for="pega">Abrir desde un código</label><div class="fila"><input id="pega" placeholder="F4-…" autocomplete="off" autocapitalize="characters" spellcheck="false"><button id="abre">Abrir</button></div></div></div><ul id="lista"></ul></section>
+
+<main id="f-variacion"><div id="ejel"></div><div id="ejem"></div><div id="hoja"></div><div id="barra"></div></main>
+
+<main id="f-comparacion"><div id="comp"></div></main>
+
+<main id="f-definicion">
+<section id="retrato"><canvas id="vd" aria-label="Dibujo de la pieza"></canvas><div id="ficha"><p id="frase"></p></div></section>
+<div id="sal"><span>Imagen</span><button id="imgt">con texto</button><button id="img">sola</button><span class="pza">Descargar</span><button class="pza" id="stl" disabled>STL</button><button class="pza" id="step" disabled>STEP</button><button class="pza" id="liso" disabled>STEP sin relieve</button><button id="gdef">Guardar la lámpara</button><p id="msg" role="status"></p></div>
+<section class="b"><h2>Sección <button id="bcs" aria-pressed="false">Cotas</button></h2><svg id="vs" role="img" aria-label="Sección con rayos"></svg><p class="n"><span><svg viewBox="0 0 30 8"><path d="M0 4H22" stroke="var(--luz)" stroke-width="1.8"/><path d="M30 4L20 .5V7.5Z" fill="var(--luz)"/></svg>Dirigida</span><span><svg viewBox="0 0 30 8"><path d="M0 4H30" stroke="var(--luz)" stroke-dasharray="1.5 4"/></svg>Perdida</span><span>Tocar: ×5</span></p></section>
+<section class="b"><h2>Encendida</h2><div id="lz"><canvas id="vl" aria-label="Aspecto encendida"></canvas></div></section>
+<section class="b"><h2>Simulación</h2><svg id="graf" role="img" aria-label="Distribución del ángulo de salida"></svg><dl id="dl"></dl><p class="n">Resina transparente, pulida. Comprueba que aguanta el calor de la luz.</p></section>
+</main>
+<script src="three.min.js"></script>
+<script src="codigo.js"></script><script src="dibujo.js"></script><script src="fases.js"></script><script src="visor.js"></script>
+</body></html>
